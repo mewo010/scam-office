@@ -1,0 +1,18 @@
+{
+  "name": "scam-office",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A free first-person co-op office comedy browser game with silly fake callers.",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "fetch-vendor": "bash scripts/fetch-vendor.sh",
+    "test:logic": "node tests/logic.test.js",
+    "test:e2e": "node tests/e2e.js",
+    "test:multiplayer": "node tests/multiplayer.test.js",
+    "test:multiplayer:mock": "SCAM_MOCK_PEER=1 node tests/multiplayer.test.js"
+  },
+  "devDependencies": {
+    "peer": "^0.6.1",
+    "playwright": "^1.66.0"
+  }
+}

@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1723">
+  <meta name="description" content="Scam Office is a free first-person co-op office comedy. Answer ringing phones, talk silly fake callers into silly fake deals, and hit the team quota with friends.">
+  <title>Scam Office - Free First-Person Co-op Office Comedy</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ffd166'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle'%3E%E2%98%8E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game-canvas" aria-label="3D office view"></canvas>
+  <div id="vignette"></div>
+  <div id="alarmFlash"></div>
+  <div id="fx" aria-hidden="true"></div>
+
+  <!-- ============ IN-GAME HUD ============ -->
+  <div id="hud" class="hidden" aria-live="off">
+    <header id="topbar">
+      <div class="tb-left">
+        <span class="tb-logo">SCAM<span>OFFICE</span></span>
+        <span class="chip" id="hudShift">SHIFT 1</span>
+      </div>
+      <div class="tb-timer" id="hudTimerWrap">
+        <span class="tb-label">SHIFT ENDS IN</span>
+        <span id="hudTimer">06:00</span>
+      </div>
+      <div class="tb-money">
+        <div class="tb-money-row">
+          <span class="tb-label">TEAM MONEY</span>
+          <span id="hudMoney">$0</span>
+          <span class="tb-quota">/ <span id="hudQuota">$1,500</span></span>
+          <span id="hudBoss" class="chip small extra">Boss mood 75</span>
+          <span id="hudHeat" class="chip small heat extra">Heat 0%</span>
+        </div>
+        <div class="progress" id="hudProgressWrap"><div id="hudProgress"></div></div>
+      </div>
+      <div class="tb-right">
+        <span class="chip" id="hudPlayers">1 player</span>
+        <button class="icon-btn" id="btnChatTop" title="Chat (T)" type="button">Chat</button>
+        <button class="icon-btn" id="btnMute" title="Mute or unmute sound" type="button">Sound: ON</button>
+        <button class="icon-btn" id="btnHelp" title="Controls and help (H)" type="button" aria-label="Open help">?</button>
+      </div>
+    </header>
+
+    <div id="crosshair" aria-hidden="true"></div>
+    <div id="pointerHint" class="hidden">Click the office to look around with the mouse</div>
+    <div id="prompt" class="hidden"><span class="key" id="promptKey">E</span><span id="promptText"></span></div>
+
+    <div id="deskPanel" class="hidden">
+      <span id="deskPanelTitle">DESK 1</span>
+      <button id="btnAnswerNext" class="btn small primary" type="button">Answer next call <kbd>E</kbd></button>
+      <button id="btnStand" class="btn small ghost" type="button">Stand up <kbd>Esc</kbd></button>
+    </div>
+
+    <div id="chaosBanner" class="hidden" role="status">
+      <span id="chaosIcon">!</span>
+      <div class="chaos-main">
+        <div id="chaosTitle">EVENT!</div>
+        <div id="chaosText"></div>
+        <div id="chaosInstruction"></div>
+        <div class="chaos-meter"><div id="chaosBar"></div></div>
+      </div>
+      <span id="chaosTime">20</span>
+    </div>
+
+    <div id="startBanner" class="hidden" role="status">
+      <h2 id="startTitle">SHIFT 1</h2>
+      <p id="startText">Team quota: $1,500</p>
+    </div>
+
+    <div id="toast" class="hidden" role="status"></div>
+
+    <div id="chatPanel">
+      <button id="chatHead" class="chat-head" type="button"><span>CHAT <kbd>T</kbd></span><span id="chatUnread"></span></button>
+      <div id="chatLog" class="chat-log"></div>
+      <div id="chatTyping" class="typing"></div>
+      <form id="chatForm" class="chat-form" autocomplete="off">
+        <input id="chatInput" class="text-input" maxlength="140" placeholder="Say something nice (or silly)..." aria-label="Chat message">
+        <button class="btn small secondary" type="submit">Send</button>
+      </form>
+    </div>
+
+    <div id="mobileReplies" class="hidden" aria-label="Quick replies">
+      <button type="button" data-opt="0">1</button>
+      <button type="button" data-opt="1">2</button>
+      <button type="button" data-opt="2">3</button>
+      <button type="button" data-opt="3">4</button>
+      <button type="button" data-close="1" class="mobile-close">$</button>
+    </div>
+  </div>
+
+  <!-- ============ CALL PANEL ============ -->
+  <div id="callUI" class="hidden">
+    <div class="call-panel" id="callPanel">
+      <div class="call-top">
+        <div class="call-face" id="callFace">☎</div>
+        <div class="call-id">
+          <div class="call-name" id="callName">Caller</div>
+          <div class="call-tag" id="callTag"></div>
+        </div>
+        <div class="call-meta">
+          <span class="round-pill" id="callRound">ROUND 1 OF 4</span>
+          <div class="patience" id="callPatienceWrap">
+            <span id="callPatienceLabel">PATIENCE</span>
+            <div class="patience-bar"><div class="patience-fill" id="callPatienceFill"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="trust-row">
+        <span class="trust-label">TRUST</span>
+        <div class="trust-track">
+          <div class="trust-fill" id="callTrustFill"></div>
+          <div class="trust-marker" id="callTrustMarker"><span>CLOSE</span></div>
+        </div>
+        <span class="trust-value" id="callTrustValue">45%</span>
+        <span class="trust-need" id="callTrustNeed">Close at 60%</span>
+      </div>
+      <div class="speech">
+        <div class="speech-who" id="callSpeechWho">CALLER SAYS</div>
+        <p class="speech-line" id="callLine"></p>
+      </div>
+      <p class="last-exchange hidden" id="callLast"></p>
+      <button id="btnCloseDeal" class="deal-btn hidden" type="button">CLOSE THE DEAL</button>
+      <div class="call-options" id="callOptions"></div>
+      <div class="call-result hidden" id="callResult">
+        <span class="result-icon" id="callResultIcon">✅</span>
+        <span class="result-text" id="callResultText"></span>
+      </div>
+      <button id="btnCallDone" class="btn primary done-btn hidden" type="button">Back to work <kbd>E</kbd></button>
+      <div class="call-footer">
+        <span class="call-hint" id="callHint">Click a reply or press 1-4. Close with C when trust is high enough.</span>
+        <button id="btnHangUp" class="hangup-btn" type="button">Hang up</button>
+      </div>
+    </div>
+  </div>
+  <div id="deskDim"></div>
+
+  <!-- ============ TOUCH CONTROLS ============ -->
+  <div id="mobileZones" class="hidden" aria-hidden="true">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+  </div>
+  <button id="btnInteract" class="hidden" type="button" aria-label="Interact">E<small>USE</small></button>
+
+  <!-- ============ MAIN MENU ============ -->
+  <section id="menuOverlay" class="overlay menu">
+    <div class="menu-panel">
+      <div class="brand-row">
+        <span class="pill free">FREE BROWSER GAME</span>
+        <span class="pill">1-6 PLAYERS</span>
+        <span class="pill">NO LOGIN</span>
+      </div>
+      <h1 class="logo" aria-label="Scam Office"><span class="logo-scam">SCAM</span><span class="logo-office">OFFICE</span></h1>
+      <p class="tagline">The call center where the callers are fake and the quota is real.</p>
+      <p class="intro">Walk around a 3D office. Grab ringing phones. Talk made-up cartoon callers into buying silly things. Hit the team quota before Big Barry loses his mind.</p>
+
+      <div class="name-row">
+        <label for="nameInput">YOUR NAME</label>
+        <input id="nameInput" class="text-input" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Intern 42">
+      </div>
+
+      <div id="menuPlay" class="menu-actions">
+        <button id="btnSolo" class="btn primary big" type="button">Play Solo Shift</button>
+        <div class="row2">
+          <button id="btnHost" class="btn secondary" type="button">Host a Room</button>
+          <div class="join-row">
+            <input id="codeInput" class="text-input" maxlength="5" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Room code">
+            <button id="btnJoin" class="btn secondary" type="button">Join</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="menuLoading" class="menu-loading hidden"><span class="spinner"></span><span id="menuLoadingText">Opening a room...</span></div>
+      <div id="menuMessage" class="menu-msg hidden" role="alert"></div>
+
+      <div class="stats-row">
+        <div class="stat"><span class="stat-label">BEST SHIFT CLEARED</span><strong id="statBest">-</strong></div>
+        <div class="stat"><span class="stat-label">YOUR TOTAL EARNED</span><strong id="statTotal">$0</strong></div>
+        <div class="stat"><span class="stat-label">OFFICE HOURS</span><strong>ALWAYS</strong></div>
+      </div>
+
+      <div class="controls-card">
+        <h3>HOW TO PLAY</h3>
+        <div class="controls-grid">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Walk</span></div>
+          <div><kbd>Mouse</kbd><span>Look around</span></div>
+          <div><kbd>Shift</kbd><span>Run</span></div>
+          <div><kbd>E</kbd> / <kbd>Click</kbd><span>Use / pick up phone</span></div>
+          <div><kbd>1</kbd>-<kbd>4</kbd><span>Pick a reply</span></div>
+          <div><kbd>C</kbd><span>Close the deal</span></div>
+          <div><kbd>Q</kbd> / <kbd>F</kbd><span>Shout / wave</span></div>
+          <div><kbd>T</kbd><span>Chat with friends</span></div>
+        </div>
+        <p class="fine">Phones ring at desks. Sit at your desk and press <b>Answer next call</b>, or walk to any ringing phone. Watch trust, patience and chaos events. On a phone: drag the left side to walk, drag the right side to look, and tap the big E button to use things.</p>
+      </div>
+    </div>
+    <div class="menu-side">
+      <div class="live-badge"><span class="live-dot"></span>LIVE OFFICE CAM</div>
+      <div class="menu-side-note">That is a real 3D office behind this menu. No, the trophies are not real gold.</div>
+      <button id="menuMute" class="btn ghost tiny" type="button">Sound: ON</button>
+    </div>
+  </section>
+
+  <!-- ============ ROOM LOBBY ============ -->
+  <section id="lobbyOverlay" class="overlay hidden">
+    <div class="lobby-card glass">
+      <div class="brand-row">
+        <span class="pill free" id="lobbyRolePill">ROOM</span>
+        <span class="pill">UP TO 6 PLAYERS</span>
+        <span class="pill">NO LOGIN</span>
+      </div>
+      <h2>YOUR ROOM CODE</h2>
+      <div class="code-row">
+        <div id="roomCode" class="room-code">ABCDE</div>
+        <button id="btnCopyCode" class="btn small secondary" type="button">Copy code</button>
+      </div>
+      <p class="lobby-hint">Read this code to your friends. They open this site, click <b>Join</b>, and type the code.</p>
+
+      <div class="lobby-grid">
+        <div class="lobby-players">
+          <h3>IN THE OFFICE <span id="lobbyCount">1/6</span></h3>
+          <ul id="lobbyList"></ul>
+          <div id="lobbyReadyHint" class="lobby-ready"></div>
+        </div>
+        <div class="lobby-chat">
+          <h3>ROOM CHAT</h3>
+          <div id="lobbyChatLog" class="chat-log"></div>
+          <div id="lobbyTyping" class="typing"></div>
+          <form id="lobbyChatForm" class="chat-form" autocomplete="off">
+            <input id="lobbyChatInput" class="text-input" maxlength="140" placeholder="Say hi..." aria-label="Room chat">
+            <button class="btn small secondary" type="submit">Send</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="lobby-actions">
+        <button id="btnStartShift" class="btn primary big" type="button">Start Shift</button>
+        <span id="lobbyWait" class="lobby-wait hidden">Waiting for the host to start...</span>
+        <button id="btnLeaveRoom" class="btn ghost" type="button">Leave room</button>
+      </div>
+      <p class="fine">Room service: <span id="lobbyBroker">PeerJS cloud</span>. If a friend cannot connect, check the code and try again. Both of you need the internet for online play.</p>
+    </div>
+  </section>
+
+  <!-- ============ BOSS REVIEW + RESULTS ============ -->
+  <section id="resultsOverlay" class="overlay hidden">
+    <div class="review-card glass" id="reviewStage">
+      <div class="boss-row">
+        <div class="boss-face" id="bossFace">😤</div>
+        <div>
+          <span class="pill boss-pill">BIG BARRY / THE BOSS</span>
+          <h2 id="reviewTitle">PERFORMANCE REVIEW</h2>
+        </div>
+      </div>
+      <p id="reviewLine" class="review-line"></p>
+      <p id="reviewSub" class="review-sub"></p>
+      <div id="reviewStamp" class="stamp">QUOTA SMASHED!</div>
+      <div class="review-actions">
+        <button id="btnSeeResults" class="btn primary big" type="button">See the results</button>
+      </div>
+    </div>
+
+    <div class="results-card glass hidden" id="resultsStage">
+      <div class="brand-row">
+        <span class="pill" id="resShift">SHIFT 1</span>
+        <span class="pill" id="resStamp">QUOTA SMASHED!</span>
+      </div>
+      <h2 id="resTitle">SHIFT COMPLETE</h2>
+      <div class="results-total">
+        <span>TEAM TOTAL</span>
+        <strong id="resTotal">$0</strong>
+        <span id="resVsQuota">Quota $1,500</span>
+      </div>
+      <div class="results-breakdown">
+        <div><span>Shift earnings</span><b id="resEarned">$0</b></div>
+        <div><span>Quota</span><b id="resQuota">$0</b></div>
+        <div><span>Bonus (15% of quota)</span><b id="resBonus">$0</b></div>
+        <div id="resNextRow"><span>Next shift quota</span><b id="resNextQuota">$0</b></div>
+      </div>
+      <div class="results-stats" id="resStats"></div>
+      <div class="results-players">
+        <h3>WHO DID WHAT</h3>
+        <div id="resPlayers"></div>
+      </div>
+      <div class="results-actions">
+        <button id="btnNextShift" class="btn primary big" type="button">Play next shift</button>
+        <button id="btnBackLobby" class="btn secondary" type="button">Back to lobby</button>
+      </div>
+      <div id="resWait" class="lobby-wait hidden"></div>
+    </div>
+  </section>
+
+  <!-- ============ HELP ============ -->
+  <section id="helpOverlay" class="overlay hidden">
+    <div class="help-card glass">
+      <button id="btnHelpClose" class="icon-btn close-x" type="button" aria-label="Close help">X</button>
+      <h2>HOW TO PLAY</h2>
+      <div class="help-grid">
+        <div class="help-section">
+          <h3>WALK AND LOOK</h3>
+          <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to walk. Move the mouse to look. Hold <kbd>Shift</kbd> to run. Click the office to catch the mouse. <kbd>Esc</kbd> lets it go.</p>
+          <p>On a phone: drag the left side to walk. Drag the right side to look. Tap <kbd>E</kbd> to use things.</p>
+        </div>
+        <div class="help-section">
+          <h3>USE THINGS</h3>
+          <p>Look at a ringing phone and press <kbd>E</kbd> (or click) to answer it. Look at a desk and press <kbd>E</kbd> to sit. At your desk, press <kbd>E</kbd> for the next call. Press <kbd>Esc</kbd> to stand up.</p>
+          <p>Orange markers show the target for a chaos event. Reach it and press <kbd>E</kbd>.</p>
+        </div>
+        <div class="help-section">
+          <h3>CLOSE THE DEAL</h3>
+          <p>Each caller has a trust bar and a patience bar. Pick replies with <kbd>1</kbd>-<kbd>4</kbd> or click them. Good replies lift trust. When trust passes the white marker, a big golden <b>CLOSE THE DEAL</b> button appears. Press <kbd>C</kbd> or click it.</p>
+          <p>If patience runs out or trust hits zero, the caller hangs up and Big Barry gets grumpy.</p>
+        </div>
+        <div class="help-section">
+          <h3>PLAY WITH FRIENDS</h3>
+          <p>One player clicks <b>Host a Room</b> and reads out the five-letter code. Friends click <b>Join</b> and type the code. Up to six players share one office and one quota.</p>
+          <p><kbd>Q</kbd> shouts a silly line. <kbd>F</kbd> waves at everyone. <kbd>T</kbd> opens chat. The host starts each shift.</p>
+        </div>
+      </div>
+      <p class="fine center">Every caller is a made-up cartoon character in a joke game. Nothing here is real advice or a real scam.</p>
+      <div class="review-actions">
+        <button id="btnHelpOk" class="btn primary" type="button">Got it</button>
+        <button id="btnLeaveGame" class="btn ghost hidden" type="button">Leave game</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/net.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
