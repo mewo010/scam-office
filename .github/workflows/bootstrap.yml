@@ -1,0 +1,57 @@
+name: Import source and deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/bootstrap.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  import-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+      - name: Download and unpack the game source
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "https://tmpfiles.org/dl/1797356624.3c08c3382eca95c2/w4AArLDJifbW/scam-src.tar.gz" -o /tmp/scam-src.tar.gz
+          tar -xzf /tmp/scam-src.tar.gz -C .
+          ls -la
+      - name: Commit the game source to main
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No file changes to commit."
+          else
+            git commit -m "Add Scam Office: browser game, rules, tests and Pages site"
+            git push origin HEAD:main
+          fi
+      - name: Fill the local vendor library folder
+        run: bash scripts/fetch-vendor.sh
+      - name: Set up Pages
+        uses: actions/configure-pages@v5
+      - name: Upload the site files
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
